@@ -1,0 +1,37 @@
+name: Refresh activity card
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/refresh.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      - run: python scripts/fetch_github.py
+        env:
+          # Add a PROFILE_TOKEN secret to count private contributions too.
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN || github.token }}
+          GH_USER: d-kavinraja
+      - run: python scripts/build.py activity activity-mobile snake
+      # Commit the rebuilt cards back to main so the local assets stay fresh.
+      - name: Commit refreshed cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/activity.svg assets/activity-mobile.svg assets/snake.svg
+          git commit -m "chore: refresh activity card and snake" || echo "no changes to commit"
+          git push
